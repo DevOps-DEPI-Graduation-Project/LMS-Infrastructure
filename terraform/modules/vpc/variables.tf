@@ -21,11 +21,21 @@ variable "availability_zones" {
 variable "public_subnet_cidrs" {
   description = "CIDRs for public subnets"
   type        = list(string)
+
+  validation {
+    condition     = length(var.public_subnet_cidrs) == 3
+    error_message = "Exactly 3 public subnet CIDRs are required."
+  }
 }
 
 variable "private_subnet_cidrs" {
   description = "CIDRs for private subnets"
   type        = list(string)
+
+  validation {
+    condition     = length(var.private_subnet_cidrs) == 3
+    error_message = "Exactly 3 private subnet CIDRs are required."
+  }
 }
 
 variable "tags" {
