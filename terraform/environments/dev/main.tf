@@ -34,3 +34,60 @@ module "vpc" {
     Environment = "dev"
   }
 }
+
+
+module "ecr" {
+  source = "../../modules/ecr"
+
+  repositories = {
+    lms-backend = {
+      description = "LMS Django Backend"
+    }
+
+    lms-student-web = {
+      description = "LMS Angular Student Web"
+    }
+
+    lms-admin-web = {
+      description = "LMS Flutter Admin and Instructor Web"
+    }
+  }
+}
+module "iam" {
+  source = "../../modules/iam"
+
+  github_org = "DevOps-DEPI-Graduation-Project"
+
+  repository_arns = module.ecr.repository_arns
+}
+
+
+
+module "eks" {
+  source = "../../modules/eks"
+
+  cluster_name    = "lms-dev-eks"
+  cluster_version = "1.37"
+  environment     = "dev"
+
+  cluster_role_arn = module.iam.eks_cluster_role_arn
+  node_role_arn    = module.iam.eks_node_role_arn
+  vpc_cni_role_arn = module.iam.eks_vpc_cni_role_arn
+
+  admin_principal_arn = "arn:aws:iam::110844250998:user/taha"
+
+  private_subnet_ids = module.vpc.private_subnet_ids
+
+  cluster_endpoint_public_access_cidrs = [
+    "156.207.38.225/32"
+  ]
+
+  node_instance_types = ["t3.medium"]
+
+  node_min_size     = 2
+  node_desired_size = 2
+  node_max_size     = 3
+  depends_on = [
+    module.iam
+  ]
+}
