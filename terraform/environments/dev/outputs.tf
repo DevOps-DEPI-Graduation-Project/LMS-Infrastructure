@@ -36,3 +36,28 @@ output "eks_node_group_name" {
   description = "EKS managed node group name"
   value       = module.eks.node_group_name
 }
+
+output "rds_endpoint" {
+  description = "LMS RDS MySQL endpoint"
+  value       = module.rds.db_instance_endpoint
+}
+
+output "rds_address" {
+  description = "LMS RDS hostname"
+  value       = module.rds.db_instance_address
+}
+
+output "rds_port" {
+  description = "LMS RDS MySQL port"
+  value       = module.rds.db_instance_port
+}
+
+output "rds_database_name" {
+  description = "LMS database name"
+  value       = module.rds.database_name
+}
+
+output "rds_master_user_secret_arn" {
+  description = "Secrets Manager ARN for RDS master credentials"
+  value       = module.rds.master_user_secret_arn
+}
