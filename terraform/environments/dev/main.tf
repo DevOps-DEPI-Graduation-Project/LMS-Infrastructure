@@ -70,9 +70,10 @@ module "eks" {
   cluster_version = "1.37"
   environment     = "dev"
 
-  cluster_role_arn = module.iam.eks_cluster_role_arn
-  node_role_arn    = module.iam.eks_node_role_arn
-  vpc_cni_role_arn = module.iam.eks_vpc_cni_role_arn
+  cluster_role_arn              = module.iam.eks_cluster_role_arn
+  node_role_arn                 = module.iam.eks_node_role_arn
+  vpc_cni_role_arn              = module.iam.eks_vpc_cni_role_arn
+  argocd_image_updater_role_arn = module.iam.argocd_image_updater_role_arn
 
   admin_principal_arn = "arn:aws:iam::110844250998:user/taha"
 

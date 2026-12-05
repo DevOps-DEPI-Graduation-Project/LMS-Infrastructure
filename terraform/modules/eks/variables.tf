@@ -77,3 +77,8 @@ variable "node_max_size" {
   type        = number
   default     = 3
 }
+
+variable "argocd_image_updater_role_arn" {
+  description = "IAM role ARN for Argo CD Image Updater"
+  type        = string
+}
