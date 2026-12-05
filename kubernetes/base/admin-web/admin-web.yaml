@@ -1,53 +1,47 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: student-web
+  name: admin-web
   namespace: lms-dev
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: student-web
+      app: admin-web
   template:
     metadata:
       labels:
-        app: student-web
+        app: admin-web
     spec:
       containers:
-        - name: student-web
-          image: 110844250998.dkr.ecr.eu-north-1.amazonaws.com/lms-student-web:sha-e7e52e8
+        - name: admin-web
+          image: 110844250998.dkr.ecr.eu-north-1.amazonaws.com/lms-admin-web:placeholder
           ports:
             - name: http
               containerPort: 80
           readinessProbe:
-            httpGet:
-              path: /
-              port: 80
+            httpGet: { path: /admin-app/, port: 80 }
             initialDelaySeconds: 5
             periodSeconds: 10
           livenessProbe:
-            httpGet:
-              path: /
-              port: 80
+            httpGet: { path: /admin-app/, port: 80 }
             initialDelaySeconds: 15
             periodSeconds: 20
           resources:
-            requests:
-              cpu: 100m
-              memory: 128Mi
-            limits:
-              cpu: 500m
-              memory: 512Mi
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 512Mi }
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: student-web
+  name: admin-web
   namespace: lms-dev
 spec:
   type: ClusterIP
   selector:
-    app: student-web
+    app: admin-web
   ports:
     - name: http
       port: 80

@@ -114,3 +114,19 @@ module "rds" {
 
   backup_retention_period = 1
 }
+
+module "workload_identity" {
+  source = "../../modules/workload-identity"
+
+  cluster_name = module.eks.cluster_name
+  environment  = "dev"
+
+  app_namespace   = "lms-dev"
+  app_bucket_name = "commit-ma3ana-lms-storage-2026-v3"
+
+  rds_master_secret_arn = module.rds.master_user_secret_arn
+  db_host               = module.rds.db_instance_address
+  db_port               = module.rds.db_instance_port
+  db_name               = module.rds.database_name
+  db_user               = module.rds.master_username
+}

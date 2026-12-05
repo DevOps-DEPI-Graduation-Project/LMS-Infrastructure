@@ -3,12 +3,14 @@ kind: Application
 metadata:
   name: lms-dev
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
 spec:
   project: default
   source:
     repoURL: https://github.com/DevOps-DEPI-Graduation-Project/LMS-Infrastructure.git
     targetRevision: main
-    path: kubernetes/apps
+    path: kubernetes/overlays/dev
   destination:
     server: https://kubernetes.default.svc
     namespace: lms-dev
@@ -18,3 +20,4 @@ spec:
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
+      - SkipDryRunOnMissingResource=true
