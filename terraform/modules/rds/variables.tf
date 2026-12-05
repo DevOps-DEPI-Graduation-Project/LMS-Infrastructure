@@ -61,7 +61,7 @@ variable "backup_retention_period" {
 }
 
 variable "skip_final_snapshot" {
-  description = "Skip the final snapshot on destroy (dev only)"
+  description = "Skip the final snapshot on destroy"
   type        = bool
-  default     = true
+  default     = false
 }
