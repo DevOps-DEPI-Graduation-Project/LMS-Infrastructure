@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: lms-dev
+
+resources:
+  - ../../base/namespace
+  - ../../base/backend
+  - ../../base/student-web
+  - ../../base/admin-web
+  - ../../base/ingress
+
+# Argo CD Image Updater rewrites newTag below (git write-back). Do not edit by hand
+# unless you want to pin a version; the updater will move it to the newest sha-* tag.
+images:
+  - name: 110844250998.dkr.ecr.eu-north-1.amazonaws.com/lms-backend
+    newTag: sha-8d9649b
+  - name: 110844250998.dkr.ecr.eu-north-1.amazonaws.com/lms-student-web
+    newTag: sha-e7e52e8
+  - name: 110844250998.dkr.ecr.eu-north-1.amazonaws.com/lms-admin-web
+    newTag: sha-382fbae

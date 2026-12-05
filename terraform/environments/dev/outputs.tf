@@ -61,3 +61,21 @@ output "rds_master_user_secret_arn" {
   description = "Secrets Manager ARN for RDS master credentials"
   value       = module.rds.master_user_secret_arn
 }
+
+output "vpc_id_for_lbc" {
+  description = "VPC ID to pass to the AWS Load Balancer Controller"
+  value       = module.vpc.vpc_id
+}
+
+output "app_secret_names" {
+  value = module.workload_identity.backend_secret_names
+}
+
+output "gitops_git_creds_secret_name" {
+  description = "Put the GitHub PAT JSON here (see README)"
+  value       = module.workload_identity.gitops_git_creds_secret_name
+}
+
+output "pod_identity_role_arns" {
+  value = module.workload_identity.pod_identity_role_arns
+}
