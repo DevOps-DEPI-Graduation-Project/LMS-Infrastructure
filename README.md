@@ -103,7 +103,7 @@ The backend reads its environment from `backend-env`, created by External Secret
 - RDS-managed master secret: database password.
 - `lms/dev/backend-email`: SMTP settings; replace placeholders before enabling email features.
 
-RDS is MySQL and remains in private subnets. The backend uses EKS Pod Identity for S3 access; no static AWS credentials are stored in Kubernetes.
+RDS MySQL 8.4 remains in private subnets. The media bucket `commit-ma3ana-lms-storage-2026-v3` is an existing external dependency (not created by this Terraform stack); verify it exists before apply. The backend uses EKS Pod Identity for S3 access; no static AWS credentials are stored in Kubernetes.
 
 ## Cluster bootstrap workflow
 
