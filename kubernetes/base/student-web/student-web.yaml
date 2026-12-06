@@ -3,8 +3,6 @@ kind: Deployment
 metadata:
   name: student-web
   namespace: lms-dev
-  annotations:
-    argocd.argoproj.io/sync-wave: "2"
 spec:
   replicas: 2
   selector:
