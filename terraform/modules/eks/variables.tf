@@ -81,3 +81,8 @@ variable "github_role_arns" {
   description = "GitHub Actions IAM role ARNs authorized to deploy"
   type        = map(string)
 }
+
+variable "github_infrastructure_role_arn" {
+  description = "GitHub Actions role allowed to bootstrap cluster-wide platform components"
+  type        = string
+}
