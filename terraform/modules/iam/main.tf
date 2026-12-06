@@ -266,3 +266,21 @@ resource "aws_iam_role_policy" "argocd_image_updater_ecr_read" {
     ]
   })
 }
+
+
+
+resource "aws_iam_role_policy" "github_eks_describe" {
+  for_each = local.github_repositories
+
+  name = "lms-eks-describe-${each.key}"
+  role = aws_iam_role.github_actions[each.key].id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["eks:DescribeCluster"]
+      Resource = "arn:aws:eks:eu-north-1:110844250998:cluster/lms-dev-eks"
+    }]
+  })
+}

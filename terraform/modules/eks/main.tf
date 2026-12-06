@@ -167,3 +167,26 @@ resource "aws_eks_pod_identity_association" "argocd_image_updater" {
     aws_eks_addon.pod_identity_agent
   ]
 }
+
+
+resource "aws_eks_access_entry" "github_actions" {
+  for_each = var.github_role_arns
+
+  cluster_name  = aws_eks_cluster.this.name
+  principal_arn = each.value
+  type          = "STANDARD"
+}
+
+resource "aws_eks_access_policy_association" "github_actions" {
+  for_each = var.github_role_arns
+
+  cluster_name  = aws_eks_cluster.this.name
+  principal_arn = aws_eks_access_entry.github_actions[each.key].principal_arn
+
+  policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSEditPolicy"
+
+  access_scope {
+    type       = "namespace"
+    namespaces = ["lms-dev"]
+  }
+}

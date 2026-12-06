@@ -74,8 +74,8 @@ module "eks" {
   node_role_arn                 = module.iam.eks_node_role_arn
   vpc_cni_role_arn              = module.iam.eks_vpc_cni_role_arn
   argocd_image_updater_role_arn = module.iam.argocd_image_updater_role_arn
-
-  admin_principal_arn = "arn:aws:iam::110844250998:user/taha"
+  github_role_arns              = module.iam.github_role_arns
+  admin_principal_arn           = "arn:aws:iam::110844250998:user/taha"
 
   private_subnet_ids = module.vpc.private_subnet_ids
 
