@@ -264,6 +264,15 @@ resource "aws_iam_role_policy" "github_infrastructure_eks" {
         Effect   = "Allow"
         Action   = ["ec2:DescribeVpcs", "rds:DescribeDBInstances"]
         Resource = "*"
+      },
+      {
+        Effect = "Allow"
+        Action = ["ecr:DescribeImages", "ecr:ListImages"]
+        Resource = [
+          var.repository_arns["lms-backend"],
+          var.repository_arns["lms-student-web"],
+          var.repository_arns["lms-admin-web"]
+        ]
       }
     ]
   })
