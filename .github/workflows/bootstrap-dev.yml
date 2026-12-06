@@ -85,12 +85,52 @@ jobs:
 
           kubectl apply -k external-secrets/
           kubectl apply -k kubernetes/overlays/dev
+          kubectl -n lms-dev wait --for=condition=Ready externalsecret/backend-env --timeout=5m
+
           REGISTRY="110844250998.dkr.ecr.eu-north-1.amazonaws.com"
-          kubectl -n lms-dev set image deployment/backend backend="$REGISTRY/lms-backend:$BACKEND_TAG"
+          BACKEND_IMAGE="$REGISTRY/lms-backend:$BACKEND_TAG"
+          JOB="backend-migrate-bootstrap"
+          kubectl -n lms-dev delete job "$JOB" --ignore-not-found
+          cat <<EOF | kubectl apply -f -
+          apiVersion: batch/v1
+          kind: Job
+          metadata:
+            name: $JOB
+            namespace: lms-dev
+          spec:
+            backoffLimit: 3
+            ttlSecondsAfterFinished: 3600
+            template:
+              spec:
+                restartPolicy: Never
+                serviceAccountName: backend
+                containers:
+                  - name: migrate
+                    image: $BACKEND_IMAGE
+                    command: ["python", "manage.py", "migrate", "--noinput"]
+                    envFrom:
+                      - configMapRef:
+                          name: backend-config
+                      - secretRef:
+                          name: backend-env
+          EOF
+          kubectl -n lms-dev wait --for=condition=complete "job/$JOB" --timeout=10m
+
+          kubectl -n lms-dev set image deployment/backend backend="$BACKEND_IMAGE"
           kubectl -n lms-dev set image deployment/student-web student-web="$REGISTRY/lms-student-web:$STUDENT_TAG"
           kubectl -n lms-dev set image deployment/admin-web admin-web="$REGISTRY/lms-admin-web:$ADMIN_TAG"
-          kubectl -n lms-dev wait --for=condition=Ready externalsecret/backend-env --timeout=5m
           kubectl -n lms-dev rollout status deployment/backend --timeout=10m
           kubectl -n lms-dev rollout status deployment/student-web --timeout=10m
           kubectl -n lms-dev rollout status deployment/admin-web --timeout=10m
+
+          ALB_HOST=""
+          for attempt in $(seq 1 60); do
+            ALB_HOST="$(kubectl -n lms-dev get ingress lms-backend -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')"
+            if [ -n "$ALB_HOST" ]; then break; fi
+            sleep 10
+          done
+          test -n "$ALB_HOST"
+          kubectl -n lms-dev patch configmap backend-config --type merge -p "{\"data\":{\"CSRF_EXTRA_ORIGINS\":\"http://$ALB_HOST\"}}"
+          kubectl -n lms-dev rollout restart deployment/backend
+          kubectl -n lms-dev rollout status deployment/backend --timeout=10m
           kubectl -n lms-dev get ingress
