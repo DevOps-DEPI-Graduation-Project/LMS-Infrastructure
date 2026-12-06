@@ -5,10 +5,16 @@ on:
     branches: [main, feat/github-actions-cd-no-argocd]
     paths:
       - 'terraform/**'
+      - 'kubernetes/**'
+      - 'external-secrets/**'
+      - '.github/workflows/bootstrap-dev.yml'
       - '.github/workflows/terraform-validate.yml'
   pull_request:
     paths:
       - 'terraform/**'
+      - 'kubernetes/**'
+      - 'external-secrets/**'
+      - '.github/workflows/bootstrap-dev.yml'
       - '.github/workflows/terraform-validate.yml'
   workflow_dispatch:
 
@@ -35,3 +41,11 @@ jobs:
 
       - name: Terraform validate
         run: terraform -chdir=terraform/environments/dev validate
+
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Validate Kubernetes manifests
+        run: |
+          kubectl kustomize external-secrets/
+          kubectl kustomize kubernetes/overlays/dev
