@@ -25,3 +25,8 @@ output "eks_vpc_cni_role_arn" {
   description = "EKS VPC CNI Pod Identity role ARN"
   value       = aws_iam_role.eks_vpc_cni.arn
 }
+
+output "github_infrastructure_role_arn" {
+  description = "IAM role ARN for infrastructure repository GitHub Actions"
+  value       = aws_iam_role.github_infrastructure.arn
+}
