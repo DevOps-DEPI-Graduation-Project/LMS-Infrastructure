@@ -25,8 +25,3 @@ output "eks_vpc_cni_role_arn" {
   description = "EKS VPC CNI Pod Identity role ARN"
   value       = aws_iam_role.eks_vpc_cni.arn
 }
-
-output "argocd_image_updater_role_arn" {
-  description = "IAM role ARN for Argo CD Image Updater ECR read access"
-  value       = aws_iam_role.argocd_image_updater.arn
-}
