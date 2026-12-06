@@ -80,7 +80,7 @@ module "eks" {
   private_subnet_ids = module.vpc.private_subnet_ids
 
   cluster_endpoint_public_access_cidrs = [
-    "156.207.38.225/32"
+    "0.0.0.0/0"
   ]
 
   node_instance_types = ["t3.medium"]
