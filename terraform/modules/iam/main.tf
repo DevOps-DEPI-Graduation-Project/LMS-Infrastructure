@@ -254,10 +254,17 @@ resource "aws_iam_role_policy" "github_infrastructure_eks" {
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Effect = "Allow"
-      Action = ["eks:DescribeCluster", "ec2:DescribeVpcs", "rds:DescribeDBInstances"]
-      Resource = "arn:aws:eks:eu-north-1:110844250998:cluster/lms-dev-eks"
-    }]
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["eks:DescribeCluster"]
+        Resource = "arn:aws:eks:eu-north-1:110844250998:cluster/lms-dev-eks"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["ec2:DescribeVpcs", "rds:DescribeDBInstances"]
+        Resource = "*"
+      }
+    ]
   })
 }
