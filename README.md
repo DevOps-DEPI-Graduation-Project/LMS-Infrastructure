@@ -111,7 +111,7 @@ After Terraform has been applied and the cluster is ready, run:
 
 **GitHub → LMS-Infrastructure → Actions → Bootstrap Dev Cluster → Run workflow**
 
-It installs External Secrets Operator and AWS Load Balancer Controller with Helm, resolves the current VPC and RDS secret ARN, applies the ClusterSecretStore and LMS Kubernetes manifests, and prints the ingress status.
+It installs External Secrets Operator and AWS Load Balancer Controller with Helm, resolves the current VPC and RDS secret ARN, applies the ClusterSecretStore and LMS Kubernetes manifests, waits for the backend secret, runs the initial database migrations, deploys the latest ECR images, configures Django's ALB CSRF origin, and prints the ingress status.
 
 The workflow assumes the Terraform-created role:
 `arn:aws:iam::110844250998:role/lms-github-infrastructure`.
