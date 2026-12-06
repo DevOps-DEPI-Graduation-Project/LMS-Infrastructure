@@ -37,7 +37,7 @@ jobs:
         shell: bash
         run: |
           aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION"
-          VPC_ID="$(aws ec2 describe-vpcs --filters "Name=tag:Name,Values=lms-dev" --query 'Vpcs[0].VpcId' --output text)"
+          VPC_ID="$(aws ec2 describe-vpcs --filters "Name=tag:Name,Values=lms-dev-vpc" --query 'Vpcs[0].VpcId' --output text)"
           RDS_SECRET_ARN="$(aws rds describe-db-instances --db-instance-identifier lms-dev-mysql --query 'DBInstances[0].MasterUserSecret.SecretArn' --output text)"
           test -n "$VPC_ID" && test "$VPC_ID" != "None"
           test -n "$RDS_SECRET_ARN" && test "$RDS_SECRET_ARN" != "None"
