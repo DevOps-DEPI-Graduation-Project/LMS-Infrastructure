@@ -172,3 +172,19 @@ resource "aws_eks_access_policy_association" "github_actions" {
     namespaces = ["lms-dev"]
   }
 }
+
+resource "aws_eks_access_entry" "github_infrastructure" {
+  cluster_name  = aws_eks_cluster.this.name
+  principal_arn = var.github_infrastructure_role_arn
+  type          = "STANDARD"
+}
+
+resource "aws_eks_access_policy_association" "github_infrastructure" {
+  cluster_name  = aws_eks_cluster.this.name
+  principal_arn = aws_eks_access_entry.github_infrastructure.principal_arn
+  policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+
+  access_scope {
+    type = "cluster"
+  }
+}
