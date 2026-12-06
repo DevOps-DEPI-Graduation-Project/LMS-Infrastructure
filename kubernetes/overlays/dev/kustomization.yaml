@@ -10,8 +10,7 @@ resources:
   - ../../base/admin-web
   - ../../base/ingress
 
-# Argo CD Image Updater rewrites newTag below (git write-back). Do not edit by hand
-# unless you want to pin a version; the updater will move it to the newest sha-* tag.
+# Image tags are updated by the GitHub Actions deployment workflow.
 images:
   - name: 110844250998.dkr.ecr.eu-north-1.amazonaws.com/lms-backend
     newTag: sha-8d9649b

@@ -1,42 +1,38 @@
-# LMS (Commit Ma3ana) – Infrastructure & GitOps
+# Commit Ma3ana LMS — AWS Infrastructure & GitHub Actions CD
 
-Terraform + Argo CD + Argo CD Image Updater + External Secrets + AWS Load Balancer Controller for the LMS platform.
+This repository owns the AWS infrastructure and Kubernetes manifests for the LMS platform.
+**GitHub Actions is the only CI/CD system. Argo CD and Argo CD Image Updater are not used.**
 
-## Architecture
+## Target architecture
 
 ```
-GitHub repos (LMS_backend, LMS-Student-Web, LMS-Admin-Instructor)
-      │  push to main
-      ▼
-GitHub Actions (OIDC, no static keys) ── build ──► Amazon ECR  (tags: sha-<7 chars>, immutable)
-                                                      │
-                                    Argo CD Image Updater (polls ECR, newest sha-* tag)
-                                                      │ git commit: kubernetes/overlays/dev/kustomization.yaml
-                                                      ▼
-                           this repo (main) ◄── Argo CD (auto-sync, prune, self-heal)
-                                                      │
-                                                      ▼
- Internet ─► ALB (AWS LB Controller, one group)
-              ├─ /api /admin /static /swagger ─► backend (Django, :8000) ─► RDS MySQL (private subnets)
-              │                                      └─► S3 media bucket (Pod Identity)
-              ├─ /admin-app ───────────────────► admin-web (Flutter web)
-              └─ /  ───────────────────────────► student-web (Angular)
+LMS_backend ─────────────┐
+LMS-Student-Web ─────────┼─ GitHub Actions (tests -> Docker build -> ECR -> kubectl rollout)
+LMS-Admin-Instructor ────┘                              │
+                                                       ▼
+                                             EKS namespace: lms-dev
+                                                       │
+Internet -> AWS Load Balancer Controller -> ALB        │
+  /api, /admin, /static, /swagger -> Django backend ───┼── RDS MySQL (private)
+  /admin-app                  -> Flutter Web           │
+  /                           -> Angular Web           │
+                                                       └── S3 media (EKS Pod Identity)
 
-Secrets: AWS Secrets Manager ─► External Secrets Operator ─► Kubernetes Secret `backend-env`
+AWS Secrets Manager -> External Secrets Operator -> Kubernetes Secret backend-env
 ```
 
-How the three apps are wired together
+The Student Mobile Flutter app has its own CI workflow that tests and builds an APK artifact. Its API URL is supplied at build time with `API_BASE_URL`.
 
-| From | To | How |
+## Repositories
+
+| Repository | Application | CI/CD |
 |---|---|---|
-| Student Web (Angular) | Backend | built with `baseUrl: '/'`, calls `/api/...`; the ALB sends `/api` to the `backend` Service |
-| Admin/Instructor (Flutter web) | Backend | built with `--dart-define=BASE_URL=/api/` and `--base-href=/admin-app/`; same ALB, same origin (no CORS) |
-| Backend (Django) | MySQL | `DB_HOST/PORT/NAME/USER` + `DB_PASSWORD` env vars from the `backend-env` Secret (RDS endpoint + RDS-managed password) |
-| Backend | S3 | boto3 default credentials via EKS Pod Identity (role `lms-dev-backend-pod`) |
+| `LMS_backend` | Django REST API | Test, build/push ECR, run migrations, deploy backend |
+| `LMS-Student-Web` | Angular | Production build, build/push ECR, deploy student-web |
+| `LMS-Admin-Instructor` | Flutter Web | Analyze/test, build/push ECR, deploy admin-web |
+| `LMS-Student-Mobile` | Flutter Android | Analyze/test, build APK artifact |
 
-Note: the LMS code does not use Redis (`django-redis` is installed but no cache is configured), so no Redis pod is deployed.
-
-## Repository layout
+## Infrastructure layout
 
 ```
 terraform/
@@ -44,52 +40,96 @@ terraform/
   environments/dev/
 kubernetes/
   base/{namespace,backend,student-web,admin-web,ingress}
-  overlays/dev/           <- Argo CD syncs this; Image Updater edits its `images:` tags
-argocd/
-  bootstrap/root-app.yaml <- apply once (app-of-apps)
-  apps/                   <- lms-dev + platform add-ons (ESO, LB controller, Image Updater)
-  image-updater/          <- ImageUpdater CR, ECR token refresher, git credentials
-external-secrets/         <- ClusterSecretStore
-scripts/set-cluster-values.sh
+  overlays/dev/
+external-secrets/
+  cluster-secret-store.yaml
+scripts/
+  set-cluster-values.sh
+.github/workflows/
+  bootstrap-dev.yml
 ```
 
-## Setup
+Terraform provisions VPC, EKS, ECR, IAM/OIDC, RDS MySQL 8.4, Secrets Manager, and EKS Pod Identity associations. The GitHub Actions infrastructure role can bootstrap cluster-wide add-ons. Application-specific GitHub Actions roles can deploy only into namespace `lms-dev`.
 
-1. **Terraform** (needs `terraform >= 1.10`, run `terraform init` again – a `random` provider was added)
-   ```bash
-   cd terraform/environments/dev
-   terraform init && terraform apply
-   ```
-   Creates VPC, EKS, ECR, IAM, **RDS MySQL**, Secrets Manager secrets and the Pod Identity associations.
-2. **Fill the two secrets that Terraform cannot know** (AWS console or CLI):
-   - `lms/dev/backend-email` – real SMTP values.
-   - `lms/dev/gitops-git-creds` – `{"username":"<github-user>","password":"<PAT with repo write on this repo>"}`.
-3. **Copy Terraform outputs into the manifests, then commit**
-   ```bash
-   ./scripts/set-cluster-values.sh && git commit -am "chore: cluster values" && git push
-   ```
-4. **Install Argo CD** (Helm, namespace `argocd`) if not already installed, then bootstrap:
-   ```bash
-   aws eks update-kubeconfig --name lms-dev-eks --region eu-north-1
-   kubectl apply -f argocd/bootstrap/root-app.yaml
-   ```
-   Argo CD installs External Secrets, the AWS Load Balancer Controller, Image Updater (waves 0–2) and then the LMS app (wave 3).
-5. **First-run ECR token** (otherwise wait ≤ 6 h for the CronJob):
-   ```bash
-   kubectl -n argocd create job --from=cronjob/ecr-credentials-sync ecr-sync-first-run
-   ```
-6. **Application repos** – set Actions variable `ENABLE_ECR_PUBLISH=true` on `LMS_backend`, `LMS-Student-Web`, `LMS-Admin-Instructor`, then push to `main`.
-7. Get the URL: `kubectl -n lms-dev get ingress` → ALB hostname. Put `http://<alb-hostname>` in `CSRF_EXTRA_ORIGINS` (`kubernetes/base/backend/configmap.yaml`) so Django admin login works.
+## Important: no Terraform apply until CI/CD is ready
 
-## CI/CD flow
+The intended order is:
 
-1. Developer pushes to `main` in an app repo → GitHub Actions tests, builds the Docker image and pushes `lms-<app>:sha-<commit>` to ECR (OIDC role per repo).
-2. Image Updater sees the newest `sha-*` tag and commits it to `kubernetes/overlays/dev/kustomization.yaml`.
-3. Argo CD syncs: ExternalSecret (wave 0) → DB migration Job (wave 1) → Deployments (wave 2). Rolling update, self-heal on drift.
+1. Review and validate Terraform configuration locally.
+2. Finish all application CI workflows and verify tests/builds.
+3. Finish and review the GitHub Actions OIDC roles and EKS access policies.
+4. Run `terraform plan` and inspect every resource and estimated cost.
+5. Only after explicit approval, run `terraform apply`.
+6. Set `ENABLE_ECR_PUBLISH_AFTER_INFRA=true` in the three EKS application repositories and run their main workflows once to publish the first images to ECR. Keep `ENABLE_EKS_DEPLOY` unset.
+7. Run the **Bootstrap Dev Cluster** workflow manually from this repository's Actions tab. It installs platform add-ons, applies Kubernetes resources, and deploys the latest images already published to ECR.
+8. Set `ENABLE_EKS_DEPLOY=true` in the three EKS application repositories, then manually rerun their workflows once. Future pushes to `main` will build, publish, migrate (backend), and deploy automatically.
+9. Verify migrations, rollout health, ingress and API connectivity.
 
-## Known assumptions to double-check
+Do not run `terraform apply` as part of CI. The infrastructure bootstrap workflow is manual and can run only after the cluster exists.
 
-- `engine_version = "8.0.46"` in `environments/dev/main.tf` must be an available RDS MySQL version in `eu-north-1` (`aws rds describe-db-engine-versions --engine mysql`).
-- Helm chart versions are `1.*`; pin exact versions once validated. Image Updater must be v1.x (CRD-based).
-- The initial tags in the overlay (`sha-8d9649b`, `sha-e7e52e8`, `sha-382fbae`) must exist in ECR, otherwise pods show `ImagePullBackOff` until CI publishes the first image.
-- HTTPS (bonus): needs a domain + ACM certificate; see the commented annotations in `kubernetes/base/ingress/ingress.yaml`.
+## Required GitHub Actions repository variables
+
+Set `ENABLE_ECR_PUBLISH_AFTER_INFRA=true` in each of the three EKS application repositories to publish the initial images after Terraform apply. Keep `ENABLE_EKS_DEPLOY` unset for the first push. After the Bootstrap Dev Cluster workflow creates the workloads, set `ENABLE_EKS_DEPLOY=true` in each repository to enable continuous deployment. Repositories:
+
+- `LMS_backend`
+- `LMS-Student-Web`
+- `LMS-Admin-Instructor`
+
+The app workflows use separate gates: `ENABLE_ECR_PUBLISH_AFTER_INFRA=true` permits OIDC, ECR publish, and image pushes; `ENABLE_EKS_DEPLOY=true` permits the Kubernetes rollout step. Keep both unset/false while validating CI before Terraform apply. Pull requests and normal CI runs still test and build locally without AWS access.
+
+For `LMS-Student-Mobile`, set `LMS_API_BASE_URL` to the final public API base URL (for example, `https://<domain>/api`). If unset, the build retains the legacy API URL as a temporary fallback.
+
+## Deployment behavior
+
+### Backend
+
+On a successful main-branch build, GitHub Actions:
+
+1. Authenticates to AWS using GitHub OIDC (no long-lived AWS keys).
+2. Pushes an immutable `sha-<7-char-commit>` image to `lms-backend`.
+3. Creates a commit-specific Kubernetes Job to run `python manage.py migrate --noinput`.
+4. Waits for migrations to complete.
+5. Updates the backend Deployment and waits for rollout.
+
+### Angular and Flutter Web
+
+Each web workflow builds and pushes its image to its ECR repository, updates the matching Deployment image with `kubectl set image`, and waits for a successful rollout.
+
+### Secrets and database
+
+The backend reads its environment from `backend-env`, created by External Secrets Operator from AWS Secrets Manager:
+
+- `lms/dev/backend-infra`: Django secret key and RDS connection metadata.
+- RDS-managed master secret: database password.
+- `lms/dev/backend-email`: SMTP settings; replace placeholders before enabling email features.
+
+RDS MySQL 8.4 remains in private subnets. The media bucket `commit-ma3ana-lms-storage-2026-v3` is an existing external dependency (not created by this Terraform stack); verify it exists before apply. The backend uses EKS Pod Identity for S3 access; no static AWS credentials are stored in Kubernetes.
+
+## Cluster bootstrap workflow
+
+After Terraform has been applied and the cluster is ready, run:
+
+**GitHub → LMS-Infrastructure → Actions → Bootstrap Dev Cluster → Run workflow**
+
+It installs External Secrets Operator and AWS Load Balancer Controller with Helm, resolves the current VPC and RDS secret ARN, applies the ClusterSecretStore and LMS Kubernetes manifests, waits for the backend secret, runs the initial database migrations, deploys the latest ECR images, configures Django's ALB CSRF origin, and prints the ingress status.
+
+The workflow assumes the Terraform-created role:
+`arn:aws:iam::110844250998:role/lms-github-infrastructure`.
+
+## API routing
+
+The ALB routes:
+
+- `/api`, `/admin`, `/static`, `/swagger` → Django backend
+- `/admin-app` → Flutter Admin/Instructor Web
+- `/` → Angular Student Web
+
+Angular uses a same-origin relative API base URL. Flutter Web is built with `BASE_URL=/api/`. Configure the final public domain and HTTPS/ACM certificate before production use.
+
+## Safety and cost
+
+- No workflow runs Terraform apply.
+- Application deployments require successful tests/builds and the explicit `ENABLE_ECR_PUBLISH_AFTER_INFRA` repository variable.
+- GitHub OIDC replaces static AWS access keys.
+- The EKS API endpoint is public so GitHub-hosted runners can reach it; authentication is still required through IAM access entries. App deploy roles are scoped to `lms-dev`; only the infrastructure role has cluster-wide bootstrap access. For stricter network isolation, use a self-hosted runner inside the VPC.
+- Review EKS node count/instance type, NAT Gateway, ALB, and RDS sizing in the Terraform plan before approval.

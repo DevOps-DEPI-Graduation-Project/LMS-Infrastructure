@@ -1,0 +1,136 @@
+name: Bootstrap Dev Cluster
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  AWS_REGION: eu-north-1
+  EKS_CLUSTER_NAME: lms-dev-eks
+  AWS_ROLE_ARN: arn:aws:iam::110844250998:role/lms-github-infrastructure
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: GitHubActions-LMSPlatformBootstrap
+
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+
+      - name: Configure cluster access and discover dependencies
+        id: cluster
+        shell: bash
+        run: |
+          aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION"
+          VPC_ID="$(aws ec2 describe-vpcs --filters "Name=tag:Name,Values=lms-dev-vpc" --query 'Vpcs[0].VpcId' --output text)"
+          RDS_SECRET_ARN="$(aws rds describe-db-instances --db-instance-identifier lms-dev-mysql --query 'DBInstances[0].MasterUserSecret.SecretArn' --output text)"
+          test -n "$VPC_ID" && test "$VPC_ID" != "None"
+          test -n "$RDS_SECRET_ARN" && test "$RDS_SECRET_ARN" != "None"
+          echo "vpc_id=$VPC_ID" >> "$GITHUB_OUTPUT"
+          echo "rds_secret_arn=$RDS_SECRET_ARN" >> "$GITHUB_OUTPUT"
+
+      - name: Install External Secrets Operator
+        run: |
+          helm repo add external-secrets https://charts.external-secrets.io
+          helm repo update
+          helm upgrade --install external-secrets external-secrets/external-secrets \
+            --namespace external-secrets --create-namespace \
+            --set installCRDs=true \
+            --set serviceAccount.create=true \
+            --set serviceAccount.name=external-secrets
+          kubectl -n external-secrets rollout status deployment/external-secrets --timeout=5m
+          kubectl wait --for=condition=Established crd/clustersecretstores.external-secrets.io --timeout=2m
+
+      - name: Install AWS Load Balancer Controller
+        env:
+          VPC_ID: ${{ steps.cluster.outputs.vpc_id }}
+        run: |
+          helm repo add eks https://aws.github.io/eks-charts
+          helm repo update
+          helm upgrade --install aws-load-balancer-controller eks/aws-load-balancer-controller \
+            --namespace kube-system \
+            --set clusterName="$EKS_CLUSTER_NAME" \
+            --set region="$AWS_REGION" \
+            --set vpcId="$VPC_ID" \
+            --set serviceAccount.create=true \
+            --set serviceAccount.name=aws-load-balancer-controller
+          kubectl -n kube-system rollout status deployment/aws-load-balancer-controller --timeout=5m
+
+      - name: Configure RDS secret reference and apply LMS manifests
+        env:
+          RDS_SECRET_ARN: ${{ steps.cluster.outputs.rds_secret_arn }}
+        run: |
+          sed -i "s|RDS_SECRET_ARN_PLACEHOLDER|$RDS_SECRET_ARN|" kubernetes/base/backend/externalsecret.yaml
+          BACKEND_TAG="$(aws ecr describe-images --repository-name lms-backend --query 'sort_by(imageDetails,&imagePushedAt)[-1].imageTags[0]' --output text)"
+          STUDENT_TAG="$(aws ecr describe-images --repository-name lms-student-web --query 'sort_by(imageDetails,&imagePushedAt)[-1].imageTags[0]' --output text)"
+          ADMIN_TAG="$(aws ecr describe-images --repository-name lms-admin-web --query 'sort_by(imageDetails,&imagePushedAt)[-1].imageTags[0]' --output text)"
+          for tag in "$BACKEND_TAG" "$STUDENT_TAG" "$ADMIN_TAG"; do
+            test -n "$tag" && test "$tag" != "None"
+          done
+
+          kubectl apply -k external-secrets/
+          kubectl apply -k kubernetes/overlays/dev
+          kubectl -n lms-dev wait --for=condition=Ready externalsecret/backend-env --timeout=5m
+
+          REGISTRY="110844250998.dkr.ecr.eu-north-1.amazonaws.com"
+          BACKEND_IMAGE="$REGISTRY/lms-backend:$BACKEND_TAG"
+          JOB="backend-migrate-bootstrap"
+          kubectl -n lms-dev delete job "$JOB" --ignore-not-found
+          cat <<EOF | kubectl apply -f -
+          apiVersion: batch/v1
+          kind: Job
+          metadata:
+            name: $JOB
+            namespace: lms-dev
+          spec:
+            backoffLimit: 3
+            ttlSecondsAfterFinished: 3600
+            template:
+              spec:
+                restartPolicy: Never
+                serviceAccountName: backend
+                containers:
+                  - name: migrate
+                    image: $BACKEND_IMAGE
+                    command: ["python", "manage.py", "migrate", "--noinput"]
+                    envFrom:
+                      - configMapRef:
+                          name: backend-config
+                      - secretRef:
+                          name: backend-env
+          EOF
+          kubectl -n lms-dev wait --for=condition=complete "job/$JOB" --timeout=10m
+
+          kubectl -n lms-dev set image deployment/backend backend="$BACKEND_IMAGE"
+          kubectl -n lms-dev set image deployment/student-web student-web="$REGISTRY/lms-student-web:$STUDENT_TAG"
+          kubectl -n lms-dev set image deployment/admin-web admin-web="$REGISTRY/lms-admin-web:$ADMIN_TAG"
+          kubectl -n lms-dev rollout status deployment/backend --timeout=10m
+          kubectl -n lms-dev rollout status deployment/student-web --timeout=10m
+          kubectl -n lms-dev rollout status deployment/admin-web --timeout=10m
+
+          ALB_HOST=""
+          for attempt in $(seq 1 60); do
+            ALB_HOST="$(kubectl -n lms-dev get ingress lms-backend -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')"
+            if [ -n "$ALB_HOST" ]; then break; fi
+            sleep 10
+          done
+          test -n "$ALB_HOST"
+          kubectl -n lms-dev patch configmap backend-config --type merge -p "{\"data\":{\"CSRF_EXTRA_ORIGINS\":\"http://$ALB_HOST\"}}"
+          kubectl -n lms-dev rollout restart deployment/backend
+          kubectl -n lms-dev rollout status deployment/backend --timeout=10m
+          kubectl -n lms-dev get ingress

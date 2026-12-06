@@ -203,72 +203,6 @@ resource "aws_iam_role_policy_attachment" "eks_vpc_cni" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy"
 }
 
-# Argo CD Image Updater Pod Identity Role
-resource "aws_iam_role" "argocd_image_updater" {
-  name = "lms-argocd-image-updater-role"
-
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-
-    Statement = [
-      {
-        Effect = "Allow"
-
-        Principal = {
-          Service = "pods.eks.amazonaws.com"
-        }
-
-        Action = [
-          "sts:AssumeRole",
-          "sts:TagSession"
-        ]
-      }
-    ]
-  })
-
-  tags = {
-    Name      = "lms-argocd-image-updater-role"
-    Component = "ArgoCD-Image-Updater"
-  }
-}
-
-# ECR Read-Only Permissions
-resource "aws_iam_role_policy" "argocd_image_updater_ecr_read" {
-  name = "lms-argocd-image-updater-ecr-read"
-  role = aws_iam_role.argocd_image_updater.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-
-    Statement = [
-      {
-        Sid      = "ECRAuthorization"
-        Effect   = "Allow"
-        Action   = ["ecr:GetAuthorizationToken"]
-        Resource = "*"
-      },
-      {
-        Sid    = "ReadLMSImages"
-        Effect = "Allow"
-
-        Action = [
-          "ecr:BatchGetImage",
-          "ecr:DescribeImages",
-          "ecr:ListImages"
-        ]
-
-        Resource = [
-          var.repository_arns["lms-backend"],
-          var.repository_arns["lms-student-web"],
-          var.repository_arns["lms-admin-web"]
-        ]
-      }
-    ]
-  })
-}
-
-
-
 resource "aws_iam_role_policy" "github_eks_describe" {
   for_each = local.github_repositories
 
@@ -282,5 +216,64 @@ resource "aws_iam_role_policy" "github_eks_describe" {
       Action   = ["eks:DescribeCluster"]
       Resource = "arn:aws:eks:eu-north-1:110844250998:cluster/lms-dev-eks"
     }]
+  })
+}
+
+
+# Infrastructure repository role: cluster-wide bootstrap and platform add-ons only.
+resource "aws_iam_role" "github_infrastructure" {
+  name = "lms-github-infrastructure"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Principal = {
+        Federated = aws_iam_openid_connect_provider.github.arn
+      }
+      Action = "sts:AssumeRoleWithWebIdentity"
+      Condition = {
+        StringEquals = {
+          "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
+          "token.actions.githubusercontent.com:sub" = "repo:${var.github_org}/LMS-Infrastructure:ref:refs/heads/main"
+        }
+      }
+    }]
+  })
+
+  tags = {
+    Name       = "lms-github-infrastructure"
+    Component  = "CD"
+    Repository = "LMS-Infrastructure"
+  }
+}
+
+resource "aws_iam_role_policy" "github_infrastructure_eks" {
+  name = "lms-eks-platform-bootstrap"
+  role = aws_iam_role.github_infrastructure.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["eks:DescribeCluster"]
+        Resource = "arn:aws:eks:eu-north-1:110844250998:cluster/lms-dev-eks"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["ec2:DescribeVpcs", "rds:DescribeDBInstances"]
+        Resource = "*"
+      },
+      {
+        Effect = "Allow"
+        Action = ["ecr:DescribeImages", "ecr:ListImages"]
+        Resource = [
+          var.repository_arns["lms-backend"],
+          var.repository_arns["lms-student-web"],
+          var.repository_arns["lms-admin-web"]
+        ]
+      }
+    ]
   })
 }

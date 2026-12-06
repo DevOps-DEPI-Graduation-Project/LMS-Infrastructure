@@ -70,17 +70,17 @@ module "eks" {
   cluster_version = "1.37"
   environment     = "dev"
 
-  cluster_role_arn              = module.iam.eks_cluster_role_arn
-  node_role_arn                 = module.iam.eks_node_role_arn
-  vpc_cni_role_arn              = module.iam.eks_vpc_cni_role_arn
-  argocd_image_updater_role_arn = module.iam.argocd_image_updater_role_arn
-  github_role_arns              = module.iam.github_role_arns
-  admin_principal_arn           = "arn:aws:iam::110844250998:user/taha"
+  cluster_role_arn               = module.iam.eks_cluster_role_arn
+  node_role_arn                  = module.iam.eks_node_role_arn
+  vpc_cni_role_arn               = module.iam.eks_vpc_cni_role_arn
+  github_role_arns               = module.iam.github_role_arns
+  github_infrastructure_role_arn = module.iam.github_infrastructure_role_arn
+  admin_principal_arn            = "arn:aws:iam::110844250998:user/taha"
 
   private_subnet_ids = module.vpc.private_subnet_ids
 
   cluster_endpoint_public_access_cidrs = [
-    "156.207.38.225/32"
+    "0.0.0.0/0"
   ]
 
   node_instance_types = ["t3.medium"]
@@ -106,7 +106,7 @@ module "rds" {
   database_name   = "lms"
   master_username = "lms_admin"
 
-  engine_version = "8.0.46"
+  engine_version = "8.4.11"
   instance_class = "db.t3.micro"
 
   allocated_storage     = 20

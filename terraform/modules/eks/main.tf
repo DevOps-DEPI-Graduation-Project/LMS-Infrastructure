@@ -151,24 +151,6 @@ resource "aws_eks_addon" "kube_proxy" {
   }
 }
 
-# Argo CD Image Updater Pod Identity Association
-resource "aws_eks_pod_identity_association" "argocd_image_updater" {
-  cluster_name    = aws_eks_cluster.this.name
-  namespace       = "argocd"
-  service_account = "argocd-image-updater-controller"
-  role_arn        = var.argocd_image_updater_role_arn
-
-  tags = {
-    Name      = "lms-argocd-image-updater"
-    Component = "ArgoCD"
-  }
-
-  depends_on = [
-    aws_eks_addon.pod_identity_agent
-  ]
-}
-
-
 resource "aws_eks_access_entry" "github_actions" {
   for_each = var.github_role_arns
 
@@ -188,5 +170,21 @@ resource "aws_eks_access_policy_association" "github_actions" {
   access_scope {
     type       = "namespace"
     namespaces = ["lms-dev"]
+  }
+}
+
+resource "aws_eks_access_entry" "github_infrastructure" {
+  cluster_name  = aws_eks_cluster.this.name
+  principal_arn = var.github_infrastructure_role_arn
+  type          = "STANDARD"
+}
+
+resource "aws_eks_access_policy_association" "github_infrastructure" {
+  cluster_name  = aws_eks_cluster.this.name
+  principal_arn = aws_eks_access_entry.github_infrastructure.principal_arn
+  policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+
+  access_scope {
+    type = "cluster"
   }
 }
