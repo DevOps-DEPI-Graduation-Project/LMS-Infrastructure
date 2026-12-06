@@ -77,12 +77,6 @@ variable "node_max_size" {
   type        = number
   default     = 3
 }
-
-variable "argocd_image_updater_role_arn" {
-  description = "IAM role ARN for Argo CD Image Updater"
-  type        = string
-}
-
 variable "github_role_arns" {
   description = "GitHub Actions IAM role ARNs authorized to deploy"
   type        = map(string)
