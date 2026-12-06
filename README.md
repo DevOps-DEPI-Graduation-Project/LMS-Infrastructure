@@ -49,7 +49,7 @@ scripts/
   bootstrap-dev.yml
 ```
 
-Terraform provisions VPC, EKS, ECR, IAM/OIDC, RDS MySQL, Secrets Manager, and EKS Pod Identity associations. The GitHub Actions infrastructure role can bootstrap cluster-wide add-ons. Application-specific GitHub Actions roles can deploy only into namespace `lms-dev`.
+Terraform provisions VPC, EKS, ECR, IAM/OIDC, RDS MySQL 8.4, Secrets Manager, and EKS Pod Identity associations. The GitHub Actions infrastructure role can bootstrap cluster-wide add-ons. Application-specific GitHub Actions roles can deploy only into namespace `lms-dev`.
 
 ## Important: no Terraform apply until CI/CD is ready
 
