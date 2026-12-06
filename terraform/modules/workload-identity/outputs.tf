@@ -8,8 +8,8 @@ output "backend_secret_names" {
 
 output "pod_identity_role_arns" {
   value = {
-    backend              = aws_iam_role.backend.arn
-    external_secrets     = aws_iam_role.external_secrets.arn
-    load_balancer_ctrl   = aws_iam_role.lbc.arn
+    backend            = aws_iam_role.backend.arn
+    external_secrets   = aws_iam_role.external_secrets.arn
+    load_balancer_ctrl = aws_iam_role.lbc.arn
   }
 }
