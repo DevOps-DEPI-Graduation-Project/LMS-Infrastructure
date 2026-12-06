@@ -1,13 +1,9 @@
-# Runs before the Deployment rolls out (sync wave 1 < 2). Recreated on every sync.
+# Backend migration job template; GitHub Actions creates a SHA-specific Job before rollout.
 apiVersion: batch/v1
 kind: Job
 metadata:
   name: backend-migrate
   namespace: lms-dev
-  annotations:
-    argocd.argoproj.io/hook: Sync
-    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
-    argocd.argoproj.io/sync-wave: "1"
 spec:
   backoffLimit: 3
   template:
