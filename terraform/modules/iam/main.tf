@@ -17,6 +17,13 @@ locals {
     }
   }
 
+  # GitHub repositories created after 2026-07-15 use immutable OIDC subject claims.
+  github_repository_ids = {
+    backend     = "1374396747"
+    student_web = "1374404292"
+    admin_web   = "1374386077"
+  }
+
   ecr_push_actions = [
     "ecr:BatchCheckLayerAvailability",
     "ecr:CompleteLayerUpload",
@@ -61,7 +68,7 @@ resource "aws_iam_role" "github_actions" {
         Condition = {
           StringEquals = {
             "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-            "token.actions.githubusercontent.com:sub" = "repo:${var.github_org}/${each.value.repository}:ref:refs/heads/main"
+            "token.actions.githubusercontent.com:sub" = "repo:${var.github_org}@330424156/${each.value.repository}@${local.github_repository_ids[each.key]}:ref:refs/heads/main"
           }
         }
       }
@@ -235,7 +242,7 @@ resource "aws_iam_role" "github_infrastructure" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = "repo:${var.github_org}/LMS-Infrastructure:ref:refs/heads/main"
+          "token.actions.githubusercontent.com:sub" = "repo:${var.github_org}@330424156/LMS-Infrastructure@1477898017:ref:refs/heads/main"
         }
       }
     }]
