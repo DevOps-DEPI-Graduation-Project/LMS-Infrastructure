@@ -66,14 +66,6 @@ resource "aws_secretsmanager_secret_version" "backend_email" {
   }
 }
 
-# GitHub token used by Argo CD Image Updater to commit new image tags.
-# Terraform creates only the empty secret. Store {"username":"...","password":"<PAT>"}.
-resource "aws_secretsmanager_secret" "gitops_git_creds" {
-  name                    = "${local.secret_prefix}/gitops-git-creds"
-  description             = "GitHub username + PAT with write access to the GitOps repo"
-  recovery_window_in_days = 0
-}
-
 ############################
 # Backend -> S3 (Pod Identity)
 ############################
@@ -142,8 +134,7 @@ resource "aws_iam_role_policy" "external_secrets" {
       Resource = [
         var.rds_master_secret_arn,
         aws_secretsmanager_secret.backend_infra.arn,
-        aws_secretsmanager_secret.backend_email.arn,
-        aws_secretsmanager_secret.gitops_git_creds.arn
+        aws_secretsmanager_secret.backend_email.arn
       ]
     }]
   })
@@ -154,38 +145,6 @@ resource "aws_eks_pod_identity_association" "external_secrets" {
   namespace       = "external-secrets"
   service_account = "external-secrets"
   role_arn        = aws_iam_role.external_secrets.arn
-}
-
-############################
-# ECR token refresher for Argo CD Image Updater
-############################
-
-resource "aws_iam_role" "ecr_credentials_sync" {
-  name               = "lms-${var.environment}-ecr-credentials-sync"
-  assume_role_policy = local.pod_identity_trust
-
-  tags = { Component = "ArgoCD-Image-Updater" }
-}
-
-resource "aws_iam_role_policy" "ecr_credentials_sync" {
-  name = "lms-${var.environment}-ecr-get-token"
-  role = aws_iam_role.ecr_credentials_sync.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect   = "Allow"
-      Action   = ["ecr:GetAuthorizationToken"]
-      Resource = "*"
-    }]
-  })
-}
-
-resource "aws_eks_pod_identity_association" "ecr_credentials_sync" {
-  cluster_name    = var.cluster_name
-  namespace       = "argocd"
-  service_account = "ecr-credentials-sync"
-  role_arn        = aws_iam_role.ecr_credentials_sync.arn
 }
 
 ############################
