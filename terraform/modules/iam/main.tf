@@ -218,3 +218,46 @@ resource "aws_iam_role_policy" "github_eks_describe" {
     }]
   })
 }
+
+
+# Infrastructure repository role: cluster-wide bootstrap and platform add-ons only.
+resource "aws_iam_role" "github_infrastructure" {
+  name = "lms-github-infrastructure"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Principal = {
+        Federated = aws_iam_openid_connect_provider.github.arn
+      }
+      Action = "sts:AssumeRoleWithWebIdentity"
+      Condition = {
+        StringEquals = {
+          "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
+          "token.actions.githubusercontent.com:sub" = "repo:${var.github_org}/LMS-Infrastructure:ref:refs/heads/main"
+        }
+      }
+    }]
+  })
+
+  tags = {
+    Name       = "lms-github-infrastructure"
+    Component  = "CD"
+    Repository = "LMS-Infrastructure"
+  }
+}
+
+resource "aws_iam_role_policy" "github_infrastructure_eks" {
+  name = "lms-eks-platform-bootstrap"
+  role = aws_iam_role.github_infrastructure.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = ["eks:DescribeCluster"]
+      Resource = "arn:aws:eks:eu-north-1:110844250998:cluster/lms-dev-eks"
+    }]
+  })
+}
