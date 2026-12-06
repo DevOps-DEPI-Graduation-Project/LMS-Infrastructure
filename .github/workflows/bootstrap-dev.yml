@@ -130,7 +130,8 @@ jobs:
             sleep 10
           done
           test -n "$ALB_HOST"
-          kubectl -n lms-dev patch configmap backend-config --type merge -p "{\"data\":{\"CSRF_EXTRA_ORIGINS\":\"http://$ALB_HOST\"}}"
+          ALB_ORIGIN="http://$ALB_HOST"
+          kubectl -n lms-dev patch configmap backend-config --type merge -p "{\"data\":{\"CSRF_EXTRA_ORIGINS\":\"$ALB_ORIGIN\",\"CORS_EXTRA_ORIGINS\":\"$ALB_ORIGIN\"}}"
           kubectl -n lms-dev rollout restart deployment/backend
           kubectl -n lms-dev rollout status deployment/backend --timeout=10m
           kubectl -n lms-dev get ingress
