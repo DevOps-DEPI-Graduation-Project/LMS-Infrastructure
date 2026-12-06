@@ -27,9 +27,6 @@ jobs:
         with:
           terraform_version: 1.10.5
 
-      - name: Terraform format
-        run: terraform fmt -diff -recursive terraform
-
       - name: Terraform format check
         run: terraform fmt -check -recursive terraform
 
