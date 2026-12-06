@@ -60,9 +60,10 @@ The intended order is:
 3. Finish and review the GitHub Actions OIDC roles and EKS access policies.
 4. Run `terraform plan` and inspect every resource and estimated cost.
 5. Only after explicit approval, run `terraform apply`.
-6. Run the **Bootstrap Dev Cluster** workflow manually from this repository's Actions tab.
-7. Enable ECR publishing on the three EKS application repositories and push/dispatch their main workflows.
-8. Verify migrations, rollout health, ingress and API connectivity.
+6. Set `ENABLE_ECR_PUBLISH_AFTER_INFRA=true` in the three EKS application repositories and run their main workflows once to publish the first images to ECR. Keep `ENABLE_EKS_DEPLOY` unset.
+7. Run the **Bootstrap Dev Cluster** workflow manually from this repository's Actions tab. It installs platform add-ons, applies Kubernetes resources, and deploys the latest images already published to ECR.
+8. Set `ENABLE_EKS_DEPLOY=true` in the three EKS application repositories, then manually rerun their workflows once. Future pushes to `main` will build, publish, migrate (backend), and deploy automatically.
+9. Verify migrations, rollout health, ingress and API connectivity.
 
 Do not run `terraform apply` as part of CI. The infrastructure bootstrap workflow is manual and can run only after the cluster exists.
 
