@@ -68,13 +68,13 @@ Do not run `terraform apply` as part of CI. The infrastructure bootstrap workflo
 
 ## Required GitHub Actions repository variables
 
-Set `ENABLE_ECR_PUBLISH=true` in each of:
+Set `ENABLE_EKS_DEPLOY=true` in each of:
 
 - `LMS_backend`
 - `LMS-Student-Web`
 - `LMS-Admin-Instructor`
 
-The app workflows publish only on pushes to `main` and only when that variable is true. Pull requests run checks/builds without AWS access.
+The app workflows publish to ECR and deploy only on pushes to `main` when that variable is true. Leave it unset/false while building and validating CI before Terraform apply; pull requests and normal CI runs still test and build locally without AWS access.
 
 For `LMS-Student-Mobile`, set `LMS_API_BASE_URL` to the final public API base URL (for example, `https://<domain>/api`). If unset, the build retains the legacy API URL as a temporary fallback.
 
