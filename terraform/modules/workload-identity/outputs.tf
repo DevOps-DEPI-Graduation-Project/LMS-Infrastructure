@@ -6,16 +6,10 @@ output "backend_secret_names" {
   }
 }
 
-output "gitops_git_creds_secret_name" {
-  description = "Secrets Manager secret to fill with the GitHub PAT"
-  value       = aws_secretsmanager_secret.gitops_git_creds.name
-}
-
 output "pod_identity_role_arns" {
   value = {
     backend              = aws_iam_role.backend.arn
     external_secrets     = aws_iam_role.external_secrets.arn
-    ecr_credentials_sync = aws_iam_role.ecr_credentials_sync.arn
     load_balancer_ctrl   = aws_iam_role.lbc.arn
   }
 }
