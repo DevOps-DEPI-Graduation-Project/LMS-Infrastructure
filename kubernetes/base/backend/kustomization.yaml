@@ -4,5 +4,4 @@ resources:
   - serviceaccount.yaml
   - configmap.yaml
   - externalsecret.yaml
-  - migrate-job.yaml
   - deployment.yaml
