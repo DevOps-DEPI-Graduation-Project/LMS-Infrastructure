@@ -151,24 +151,6 @@ resource "aws_eks_addon" "kube_proxy" {
   }
 }
 
-# Argo CD Image Updater Pod Identity Association
-resource "aws_eks_pod_identity_association" "argocd_image_updater" {
-  cluster_name    = aws_eks_cluster.this.name
-  namespace       = "argocd"
-  service_account = "argocd-image-updater-controller"
-  role_arn        = var.argocd_image_updater_role_arn
-
-  tags = {
-    Name      = "lms-argocd-image-updater"
-    Component = "ArgoCD"
-  }
-
-  depends_on = [
-    aws_eks_addon.pod_identity_agent
-  ]
-}
-
-
 resource "aws_eks_access_entry" "github_actions" {
   for_each = var.github_role_arns
 
