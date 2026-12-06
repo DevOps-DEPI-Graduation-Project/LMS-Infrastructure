@@ -256,7 +256,7 @@ resource "aws_iam_role_policy" "github_infrastructure_eks" {
     Version = "2012-10-17"
     Statement = [{
       Effect = "Allow"
-      Action = ["eks:DescribeCluster"]
+      Action = ["eks:DescribeCluster", "ec2:DescribeVpcs", "rds:DescribeDBInstances"]
       Resource = "arn:aws:eks:eu-north-1:110844250998:cluster/lms-dev-eks"
     }]
   })
