@@ -1,0 +1,82 @@
+name: Bootstrap Dev Cluster
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  AWS_REGION: eu-north-1
+  EKS_CLUSTER_NAME: lms-dev-eks
+  AWS_ROLE_ARN: arn:aws:iam::110844250998:role/lms-github-infrastructure
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: GitHubActions-LMSPlatformBootstrap
+
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+
+      - name: Configure cluster access and discover dependencies
+        id: cluster
+        shell: bash
+        run: |
+          aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION"
+          VPC_ID="$(aws ec2 describe-vpcs --filters "Name=tag:Name,Values=lms-dev" --query 'Vpcs[0].VpcId' --output text)"
+          RDS_SECRET_ARN="$(aws rds describe-db-instances --db-instance-identifier lms-dev-mysql --query 'DBInstances[0].MasterUserSecret.SecretArn' --output text)"
+          test -n "$VPC_ID" && test "$VPC_ID" != "None"
+          test -n "$RDS_SECRET_ARN" && test "$RDS_SECRET_ARN" != "None"
+          echo "vpc_id=$VPC_ID" >> "$GITHUB_OUTPUT"
+          echo "rds_secret_arn=$RDS_SECRET_ARN" >> "$GITHUB_OUTPUT"
+
+      - name: Install External Secrets Operator
+        run: |
+          helm repo add external-secrets https://charts.external-secrets.io
+          helm repo update
+          helm upgrade --install external-secrets external-secrets/external-secrets \
+            --namespace external-secrets --create-namespace \
+            --set installCRDs=true \
+            --set serviceAccount.create=true \
+            --set serviceAccount.name=external-secrets
+          kubectl -n external-secrets rollout status deployment/external-secrets --timeout=5m
+          kubectl wait --for=condition=Established crd/clustersecretstores.external-secrets.io --timeout=2m
+
+      - name: Install AWS Load Balancer Controller
+        env:
+          VPC_ID: ${{ steps.cluster.outputs.vpc_id }}
+        run: |
+          helm repo add eks https://aws.github.io/eks-charts
+          helm repo update
+          helm upgrade --install aws-load-balancer-controller eks/aws-load-balancer-controller \
+            --namespace kube-system \
+            --set clusterName="$EKS_CLUSTER_NAME" \
+            --set region="$AWS_REGION" \
+            --set vpcId="$VPC_ID" \
+            --set serviceAccount.create=true \
+            --set serviceAccount.name=aws-load-balancer-controller
+          kubectl -n kube-system rollout status deployment/aws-load-balancer-controller --timeout=5m
+
+      - name: Configure RDS secret reference and apply LMS manifests
+        env:
+          RDS_SECRET_ARN: ${{ steps.cluster.outputs.rds_secret_arn }}
+        run: |
+          sed -i "s|RDS_SECRET_ARN_PLACEHOLDER|$RDS_SECRET_ARN|" kubernetes/base/backend/externalsecret.yaml
+          kubectl apply -k external-secrets/
+          kubectl apply -k kubernetes/overlays/dev
+          kubectl -n lms-dev get externalsecret backend-env
+          kubectl -n lms-dev get ingress
