@@ -76,7 +76,21 @@ jobs:
           RDS_SECRET_ARN: ${{ steps.cluster.outputs.rds_secret_arn }}
         run: |
           sed -i "s|RDS_SECRET_ARN_PLACEHOLDER|$RDS_SECRET_ARN|" kubernetes/base/backend/externalsecret.yaml
+          BACKEND_TAG="$(aws ecr describe-images --repository-name lms-backend --query 'sort_by(imageDetails,&imagePushedAt)[-1].imageTags[0]' --output text)"
+          STUDENT_TAG="$(aws ecr describe-images --repository-name lms-student-web --query 'sort_by(imageDetails,&imagePushedAt)[-1].imageTags[0]' --output text)"
+          ADMIN_TAG="$(aws ecr describe-images --repository-name lms-admin-web --query 'sort_by(imageDetails,&imagePushedAt)[-1].imageTags[0]' --output text)"
+          for tag in "$BACKEND_TAG" "$STUDENT_TAG" "$ADMIN_TAG"; do
+            test -n "$tag" && test "$tag" != "None"
+          done
+
           kubectl apply -k external-secrets/
           kubectl apply -k kubernetes/overlays/dev
-          kubectl -n lms-dev get externalsecret backend-env
+          REGISTRY="110844250998.dkr.ecr.eu-north-1.amazonaws.com"
+          kubectl -n lms-dev set image deployment/backend backend="$REGISTRY/lms-backend:$BACKEND_TAG"
+          kubectl -n lms-dev set image deployment/student-web student-web="$REGISTRY/lms-student-web:$STUDENT_TAG"
+          kubectl -n lms-dev set image deployment/admin-web admin-web="$REGISTRY/lms-admin-web:$ADMIN_TAG"
+          kubectl -n lms-dev wait --for=condition=Ready externalsecret/backend-env --timeout=5m
+          kubectl -n lms-dev rollout status deployment/backend --timeout=10m
+          kubectl -n lms-dev rollout status deployment/student-web --timeout=10m
+          kubectl -n lms-dev rollout status deployment/admin-web --timeout=10m
           kubectl -n lms-dev get ingress
