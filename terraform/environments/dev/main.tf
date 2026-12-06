@@ -70,12 +70,12 @@ module "eks" {
   cluster_version = "1.37"
   environment     = "dev"
 
-  cluster_role_arn              = module.iam.eks_cluster_role_arn
-  node_role_arn                 = module.iam.eks_node_role_arn
-  vpc_cni_role_arn              = module.iam.eks_vpc_cni_role_arn
-  github_role_arns              = module.iam.github_role_arns
+  cluster_role_arn               = module.iam.eks_cluster_role_arn
+  node_role_arn                  = module.iam.eks_node_role_arn
+  vpc_cni_role_arn               = module.iam.eks_vpc_cni_role_arn
+  github_role_arns               = module.iam.github_role_arns
   github_infrastructure_role_arn = module.iam.github_infrastructure_role_arn
-  admin_principal_arn           = "arn:aws:iam::110844250998:user/taha"
+  admin_principal_arn            = "arn:aws:iam::110844250998:user/taha"
 
   private_subnet_ids = module.vpc.private_subnet_ids
 
