@@ -106,7 +106,7 @@ module "rds" {
   database_name   = "lms"
   master_username = "lms_admin"
 
-  engine_version = "8.4.11"
+  engine_version = "8.0.46"
   instance_class = "db.t3.micro"
 
   allocated_storage     = 20
