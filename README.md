@@ -129,7 +129,7 @@ Angular uses a same-origin relative API base URL. Flutter Web is built with `BAS
 ## Safety and cost
 
 - No workflow runs Terraform apply.
-- Application deployments require successful tests/builds and the explicit `ENABLE_ECR_PUBLISH` repository variable.
+- Application deployments require successful tests/builds and the explicit `ENABLE_ECR_PUBLISH_AFTER_INFRA` repository variable.
 - GitHub OIDC replaces static AWS access keys.
 - App deploy roles are scoped to the `lms-dev` namespace; only the infrastructure role has cluster-wide bootstrap access.
 - Review EKS node count/instance type, NAT Gateway, ALB, and RDS sizing in the Terraform plan before approval.
