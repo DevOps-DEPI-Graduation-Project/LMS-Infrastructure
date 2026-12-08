@@ -76,9 +76,9 @@ jobs:
           RDS_SECRET_ARN: ${{ steps.cluster.outputs.rds_secret_arn }}
         run: |
           sed -i "s|RDS_SECRET_ARN_PLACEHOLDER|$RDS_SECRET_ARN|" kubernetes/base/backend/externalsecret.yaml
-          BACKEND_TAG="$(aws ecr describe-images --repository-name lms-backend --query 'sort_by(imageDetails,&imagePushedAt)[-1].imageTags[0]' --output text)"
-          STUDENT_TAG="$(aws ecr describe-images --repository-name lms-student-web --query 'sort_by(imageDetails,&imagePushedAt)[-1].imageTags[0]' --output text)"
-          ADMIN_TAG="$(aws ecr describe-images --repository-name lms-admin-web --query 'sort_by(imageDetails,&imagePushedAt)[-1].imageTags[0]' --output text)"
+          BACKEND_TAG="$(aws ecr describe-images --repository-name lms-backend --filter tagStatus=TAGGED --region "$AWS_REGION" --query 'sort_by(imageDetails,&imagePushedAt)[-1].imageTags[0]' --output text)"
+          STUDENT_TAG="$(aws ecr describe-images --repository-name lms-student-web --filter tagStatus=TAGGED --region "$AWS_REGION" --query 'sort_by(imageDetails,&imagePushedAt)[-1].imageTags[0]' --output text)"
+          ADMIN_TAG="$(aws ecr describe-images --repository-name lms-admin-web --filter tagStatus=TAGGED --region "$AWS_REGION" --query 'sort_by(imageDetails,&imagePushedAt)[-1].imageTags[0]' --output text)"
           for tag in "$BACKEND_TAG" "$STUDENT_TAG" "$ADMIN_TAG"; do
             test -n "$tag" && test "$tag" != "None"
           done

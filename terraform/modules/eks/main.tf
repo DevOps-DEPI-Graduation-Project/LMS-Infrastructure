@@ -24,7 +24,7 @@ resource "aws_eks_cluster" "this" {
   }
 
   lifecycle {
-    prevent_destroy = true
+    prevent_destroy = false
   }
 }
 
@@ -62,7 +62,7 @@ resource "aws_eks_node_group" "this" {
   }
 
   lifecycle {
-    prevent_destroy = true
+    prevent_destroy = false
     ignore_changes  = [scaling_config[0].desired_size]
   }
 }

@@ -53,7 +53,7 @@ resource "aws_db_instance" "this" {
   auto_minor_version_upgrade = true
   skip_final_snapshot        = var.skip_final_snapshot
   final_snapshot_identifier  = var.skip_final_snapshot ? null : "${var.identifier}-final-snapshot"
-  deletion_protection        = true
+  deletion_protection        = false
 
   tags = {
     Name = var.identifier
