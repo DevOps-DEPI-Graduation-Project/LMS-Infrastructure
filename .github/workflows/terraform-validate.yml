@@ -2,7 +2,7 @@ name: Terraform Validate
 
 on:
   push:
-    branches: [main, feat/github-actions-cd-no-argocd]
+    branches: [main]
     paths:
       - 'terraform/**'
       - 'kubernetes/**'
